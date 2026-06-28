@@ -19,7 +19,18 @@ public final class GhostexConnectionRecovery {
     */
     public static boolean shouldPromptForPassword(@Nullable String errorMessage) {
         if (errorMessage == null) return false;
+        /*
+        CDXC:AndroidAutoClose 2026-06-29-01:30:
+        GhostexSshTransport.openAuthenticatedClient throws "SSH needs a saved
+        password until app-owned key auth is added." when the machine has
+        savePassword=false and no process-only password is cached. The original
+        pattern check did not match this message, so the password recovery
+        prompt never appeared after a relaunch — the SSH failure cleared the
+        notification inventory and the service self-stopped before the user
+        could enter a password. Match the actual thrown message here.
+        */
         return errorMessage.contains("SSH needs a key or password") ||
+            errorMessage.contains("SSH needs a saved password") ||
             errorMessage.contains("SSH rejected");
     }
 

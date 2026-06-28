@@ -29,6 +29,19 @@ public final class GhostexConnectionRecoveryTest {
             "SSH rejected the saved password. Update the saved machine password or choose another machine."));
     }
 
+    /*
+    CDXC:AndroidAutoClose 2026-06-29-01:30:
+    GhostexSshTransport.openAuthenticatedClient throws a distinct "SSH needs a
+    saved password" message when savePassword=false and no process-only
+    password is cached. Verify the recovery prompt matches that exact message
+    so the password dialog appears on relaunch instead of silently closing.
+    */
+    @Test
+    public void promptsForMissingSavedPasswordMessage() {
+        Assert.assertTrue(GhostexConnectionRecovery.shouldPromptForPassword(
+            "SSH needs a saved password until app-owned key auth is added."));
+    }
+
     @Test
     public void ignoresNonCredentialRecoveryMessages() {
         Assert.assertFalse(GhostexConnectionRecovery.shouldPromptForPassword(

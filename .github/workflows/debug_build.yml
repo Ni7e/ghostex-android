@@ -1,12 +1,15 @@
 name: Build
 
-# CDXC:AndroidReleaseCI 2026-06-28-23:31: Minimal debug-APK build for fork testing of the
-# Tailscale IPv6 validation fix. Builds a debug-SIGNED APK (installable for sideloading) via
-# assembleDebug, mirroring the env the real Ghostex release-candidate workflow uses
-# (GHOSTEX_ANDROID_VERSION_NAME/CODE + TERMUX_PACKAGE_VARIANT). This lives only on the
-# throwaway ci/debug-apk-build branch and is NOT part of the source-fix PR.
+# CDXC:AndroidReleaseCI 2026-06-29-01:30: Debug-APK build for the auto-close fix.
+# Three bugs fixed: (1) TermuxService.updateNotification self-stops on empty remote
+# inventory, (2) GhostexConnectionRecovery.shouldPromptForPassword doesn't match the
+# actual "SSH needs a saved password" error, (3) GhostexAndroidController has no
+# diagnostic logging. This lives only on the ci/debug-apk-build branch.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ci/debug-apk-build
 
 jobs:
   build:
@@ -14,7 +17,7 @@ jobs:
     timeout-minutes: 60
     env:
       GHOSTEX_ANDROID_VERSION_NAME: "0.1.0"
-      GHOSTEX_ANDROID_VERSION_CODE: "118"
+      GHOSTEX_ANDROID_VERSION_CODE: "119"
       TERMUX_PACKAGE_VARIANT: apt-android-7
     steps:
       - name: Clone repository
@@ -42,7 +45,6 @@ jobs:
             app/build/outputs/apk/debug/output-metadata.json
           if-no-files-found: error
 
-      - name: Unit test (Tailscale IPv6 validation fix)
+      - name: Unit tests
         if: always()
-        continue-on-error: true
-        run: ./gradlew --no-daemon :app:testDebugUnitTest --tests "com.termux.app.ghostex.GhostexMachineValidationTest"
+        run: ./gradlew --no-daemon :app:testDebugUnitTest

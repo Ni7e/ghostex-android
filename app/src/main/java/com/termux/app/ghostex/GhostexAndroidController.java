@@ -418,13 +418,23 @@ public final class GhostexAndroidController {
 
     public void onTermuxServiceConnected() {
         if (destroyed) return;
+        /*
+        CDXC:AndroidAutoClose 2026-06-29-01:30:
+        Log the startup decision branch (tutorial vs reconnect) so future
+        auto-close or missing-password investigations can trace the exact path
+        without guessing from system logs. Uses stable booleans and machine IDs
+        only — no host names, usernames, or passwords.
+        */
+        Logger.logInfo(LOG_TAG, "onTermuxServiceConnected hasSeenTutorial=" + machineStore.hasSeenTutorial());
         applyAutoScrollSettingToCurrentTerminal();
         refreshMachineControls();
         restoreWarmAttachSessionsFromService();
         if (!machineStore.hasSeenTutorial()) {
+            Logger.logInfo(LOG_TAG, "Startup path: tutorial (will not reconnect yet)");
             showTutorial(true);
             return;
         }
+        Logger.logInfo(LOG_TAG, "Startup path: reconnect to last machine");
         reconnectLastMachine(true);
     }
 
@@ -1161,6 +1171,7 @@ public final class GhostexAndroidController {
                                       boolean preserveDrawerList) {
         GhostexMachine machine = machineStore.getLastMachine();
         if (machine == null) {
+            Logger.logInfo(LOG_TAG, "reconnectLastMachine: no machine saved, fromStartup=" + fromStartup);
             reconnectGeneration++;
             remoteActionGeneration++;
             attachGeneration++;
@@ -1194,6 +1205,15 @@ public final class GhostexAndroidController {
         }
         executor.execute(() -> {
             String password = readPassword(machine);
+            /*
+            CDXC:AndroidAutoClose 2026-06-29-01:30:
+            Log password availability (boolean only, never the value) and
+            inventory result status so the SSH/reconnect chain can be traced
+            in logcat without capturing user credentials.
+            */
+            Logger.logInfo(LOG_TAG, "reconnectLastMachine machineId=" + machine.id
+                + " savePassword=" + machine.savePassword
+                + " passwordAvailable=" + (password != null));
             GhostexSessionInventoryClient.Result result = inventoryClient.fetchSessions(machine, password);
             mainHandler.post(() -> {
                 if (isCurrentReconnect(requestGeneration, requestMachineId)) {
@@ -1290,6 +1310,16 @@ public final class GhostexAndroidController {
                                        @NonNull GhostexSessionInventoryClient.Result result,
                                        @Nullable String successStatusOverride,
                                        boolean preserveDrawerList) {
+        /*
+        CDXC:AndroidAutoClose 2026-06-29-01:30:
+        Log the outcome branch so the failure→publishNotificationSessions→
+        refreshNotification chain can be traced without app-level logging
+        gaps. Uses booleans and stable error classification only.
+        */
+        Logger.logInfo(LOG_TAG, "handleInventoryResult machineId=" + machine.id
+            + " ok=" + result.ok
+            + " sessions=" + (result.sessions != null ? result.sessions.size() : 0)
+            + " willPromptForPassword=" + GhostexConnectionRecovery.shouldPromptForPassword(result.errorMessage));
         if (!result.ok) {
             if (preserveDrawerList && hasVisibleSessionList()) {
                 setStatus(result.errorMessage == null
@@ -1405,6 +1435,14 @@ public final class GhostexAndroidController {
     }
 
     private void publishNotificationSessions() {
+        /*
+        CDXC:AndroidAutoClose 2026-06-29-01:30:
+        Log the session count being pushed to the notification state so future
+        investigations can see whether the foreground service notification was
+        asked to show sessions or go empty (which previously triggered a
+        self-stop before the updateNotification fix).
+        */
+        Logger.logInfo(LOG_TAG, "publishNotificationSessions count=" + remoteSessions.size());
         GhostexServiceNotificationState.updateSessions(remoteSessions);
         TermuxService service = activity.getTermuxService();
         if (service != null) service.refreshNotification();

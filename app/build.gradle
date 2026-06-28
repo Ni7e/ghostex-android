@@ -32,7 +32,7 @@ def ghostexReleaseSigning = resolveGhostexAndroidReleaseSigning(project)
 def ghostexAppVersionName = stringPropertyOrEnv(project, "ghostexAndroidVersionName", "GHOSTEX_ANDROID_VERSION_NAME")
     ?: stringPropertyOrEnv(project, "termuxAppVersionName", "TERMUX_APP_VERSION_NAME")
     ?: "0.1.0"
-def ghostexAppVersionCode = positiveIntegerPropertyOrEnv(project, "ghostexAndroidVersionCode", "GHOSTEX_ANDROID_VERSION_CODE", 118)
+def ghostexAppVersionCode = positiveIntegerPropertyOrEnv(project, "ghostexAndroidVersionCode", "GHOSTEX_ANDROID_VERSION_CODE", 119)
 
 android {
     namespace "com.termux"

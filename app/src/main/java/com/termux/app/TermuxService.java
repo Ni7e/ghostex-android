@@ -1088,14 +1088,18 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         Remote session inventory can be the foreground notification's primary
         content even when no local Termux shell is attached yet. Keep the
         service notification alive while those row targets exist.
+
+        CDXC:AndroidAutoClose 2026-06-29-01:30:
+        Ghostex Android must NOT self-stop the foreground service when the
+        remote session inventory is temporarily empty. The original Termux
+        self-stop-on-empty-inventory logic closes the app within ~1s of launch
+        because Ghostex creates no local Termux sessions by design. Remote
+        inventory is empty during reconnect, SSH failure, missing-password
+        prompt, and when the Mac has zero sessions — all transient states
+        where the app must stay alive. Service lifecycle is controlled by
+        explicit user action (ACTION_STOP_SERVICE) and Activity unbinding.
         */
-        if (mWakeLock == null && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()
-            && GhostexServiceNotificationState.sessions().isEmpty()) {
-            // Exit if we are updating after the user disabled all locks with no sessions or tasks running.
-            requestStopService();
-        } else {
-            ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
-        }
+        ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
     }
 
     public synchronized void refreshNotification() {
