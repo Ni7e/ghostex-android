@@ -3,10 +3,6 @@ package com.termux.app.ghostex;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.net.Inet6Address;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
-
 public final class GhostexMachineValidation {
 
     private GhostexMachineValidation() {}
@@ -103,16 +99,60 @@ public final class GhostexMachineValidation {
         return true;
     }
 
+    /*
+    CDXC:AndroidConnectionSecurity 2026-06-28-23:20:
+    Validate IPv6 literals PURELY SYNTACTICALLY and never touch the network.
+    The previous implementation called InetAddress.getByName(host); for a
+    colon-bearing host that is not a parseable numeric literal (e.g. a partial
+    or mistyped Tailscale IPv6 address) getByName falls through to a DNS lookup.
+    hostError runs on the main thread on save, on every persisted-machine load
+    (GhostexMachine.fromJson), and on reconnect, so that lookup threw an
+    uncaught NetworkOnMainThreadException (only UnknownHostException was caught)
+    and crash-looped the app for Tailscale IPv6 hosts until app data was cleared.
+    Host validation must stay network-free and must never throw.
+    */
     private static boolean isIpv6Literal(@NonNull String host) {
-        for (int i = 0; i < host.length(); i++) {
-            char c = host.charAt(i);
-            if (c != ':' && !isHexDigit(c)) return false;
+        // Ignore a scope/zone id ("%eth0") if present; callers pass bracketless hosts.
+        int zoneIndex = host.indexOf('%');
+        String addr = zoneIndex >= 0 ? host.substring(0, zoneIndex) : host;
+        if (addr.isEmpty()) return false;
+
+        String[] halves = addr.split("::", -1);
+        if (halves.length > 2) return false; // at most one "::" compression
+        boolean compressed = halves.length == 2;
+
+        if (!compressed) {
+            String[] groups = addr.split(":", -1);
+            if (groups.length != 8) return false;
+            for (String group : groups) {
+                if (!isHextet(group)) return false;
+            }
+            return true;
         }
-        try {
-            return InetAddress.getByName(host) instanceof Inet6Address;
-        } catch (UnknownHostException ignored) {
-            return false;
+
+        int explicitGroups = 0;
+        if (!halves[0].isEmpty()) {
+            for (String group : halves[0].split(":", -1)) {
+                if (!isHextet(group)) return false;
+                explicitGroups++;
+            }
         }
+        if (!halves[1].isEmpty()) {
+            for (String group : halves[1].split(":", -1)) {
+                if (!isHextet(group)) return false;
+                explicitGroups++;
+            }
+        }
+        // "::" must stand in for at least one zero group, so explicit groups <= 7.
+        return explicitGroups <= 7;
+    }
+
+    private static boolean isHextet(@NonNull String group) {
+        if (group.isEmpty() || group.length() > 4) return false;
+        for (int i = 0; i < group.length(); i++) {
+            if (!isHexDigit(group.charAt(i))) return false;
+        }
+        return true;
     }
 
     private static boolean isSshUsername(@NonNull String username) {

@@ -62,4 +62,27 @@ public final class GhostexMachineValidationTest {
         Assert.assertEquals(-1, GhostexMachineValidation.parsePort("ssh"));
     }
 
+    /*
+    CDXC:AndroidConnectionSecurity 2026-06-28-23:20:
+    Regression guard for the Tailscale IPv6 crash-loop. hostError must validate
+    IPv6 literals purely syntactically: accept full and compressed Tailscale
+    ULAs and reject malformed colon strings with a plain error string, never a
+    thrown exception and never a name-service lookup. The previous
+    getByName-based check did a main-thread DNS lookup for any colon host that
+    was not a parseable literal, throwing NetworkOnMainThreadException and
+    crash-looping the app until app data was cleared.
+    */
+    @Test
+    public void ipv6HostValidationIsPureSyntactic() {
+        Assert.assertNull(GhostexMachineValidation.hostError("fd7a:115c:a1e0:dead:beef:1234:5678:abcd"));
+        Assert.assertNull(GhostexMachineValidation.hostError("fd7a:115c:a1e0::42"));
+        Assert.assertNull(GhostexMachineValidation.hostError("::1"));
+
+        Assert.assertNotNull(GhostexMachineValidation.hostError("fd7a:115c:a1e0"));   // too few groups
+        Assert.assertNotNull(GhostexMachineValidation.hostError("abcd:1234"));        // too few groups
+        Assert.assertNotNull(GhostexMachineValidation.hostError("1:2:3:4:5:6:7:8:9")); // too many groups
+        Assert.assertNotNull(GhostexMachineValidation.hostError("fd7a::115c::a1e0")); // multiple "::"
+        Assert.assertNotNull(GhostexMachineValidation.hostError("fd7a:115c:a1e0:dead:beef:1234:5678:abcde")); // hextet > 4 hex digits
+    }
+
 }
